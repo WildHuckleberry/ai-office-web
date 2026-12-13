@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 비서실</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; background:#f5f5f7; color:#1c1c1e; }
+  .wrap { max-width:720px; margin:0 auto; padding:16px; }
+  header { display:flex; justify-content:space-between; align-items:center; }
+  h1 { font-size:20px; margin:8px 0; }
+  .tabs { display:flex; gap:8px; margin:12px 0; }
+  .tabs button { flex:1; padding:10px; border:1px solid #ddd; background:#fff; border-radius:10px; font-size:15px; cursor:pointer; }
+  .tabs button.active { background:#1c1c1e; color:#fff; }
+  .card { background:#fff; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  select, textarea { width:100%; padding:10px; border:1px solid #ddd; border-radius:10px; font-size:15px; margin:6px 0; }
+  textarea { min-height:90px; resize:vertical; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .pill { padding:7px 16px; border:1px solid #ccc; background:#fff; border-radius:999px; cursor:pointer; font-size:14px; }
+  .pill.active { background:#1c1c1e; color:#fff; border-color:#1c1c1e; }
+  .send { width:100%; padding:13px; border:0; border-radius:10px; background:#FEE500; font-size:16px; font-weight:700; cursor:pointer; margin-top:8px; }
+  .status { color:#666; font-size:13px; margin-top:8px; }
+  .bubble-row { display:flex; margin:10px 0; }
+  .bubble-row.me { justify-content:flex-end; }
+  .bubble { max-width:78%; padding:10px 13px; border-radius:16px; font-size:15px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
+  .me .bubble { background:#FEE500; border-bottom-right-radius:4px; }
+  .pickle .bubble { background:#d8f3e8; border-bottom-left-radius:4px; }
+  .muse .bubble { background:#e6defa; border-bottom-left-radius:4px; }
+  .claude-code .bubble { background:#ffe3d3; border-bottom-left-radius:4px; }
+  .duet .bubble { background:#d9ecff; border-bottom-left-radius:4px; }
+  .participants { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; font-size:14px; }
+  .participants label { display:flex; gap:4px; align-items:center; cursor:pointer; }
+  .name { font-size:12px; color:#666; margin:0 4px 3px; }
+  .badge { display:inline-block; font-size:11px; background:rgba(0,0,0,.08); border-radius:999px; padding:2px 8px; margin-bottom:4px; }
+  .relay-badge { text-align:center; color:#666; font-size:12px; margin:10px 0; }
+  .hidden { display:none !important; }
+  #login-screen { text-align:center; padding-top:18vh; }
+  @media (max-width:430px) {
+    .wrap { padding:10px; }
+    .bubble { max-width:86%; }
+    h1 { font-size:18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section id="login-screen" class="hidden">
+    <h1>AI 비서실</h1>
+    <p>Google 계정으로 로그인하세요.</p>
+    <div id="google-btn" style="display:flex;justify-content:center"></div>
+    <p class="status" id="login-status"></p>
+  </section>
+
+  <section id="app-screen" class="hidden">
+    <header>
+      <h1>AI 비서실</h1>
+      <button class="pill" id="logout-btn">로그아웃</button>
+    </header>
+    <div class="tabs">
+      <button id="tab-office" class="active">비서실 지시</button>
+      <button id="tab-room">에이전트 채팅방</button>
+    </div>
+
+    <div id="panel-office">
+      <div class="card">
+        <label>대상
+          <select id="target">
+            <option value="web">메타 뮤즈에게</option>
+            <option value="pickle">피클 AI에게</option>
+            <option value="claude-code">Claude Code에게</option>
+            <option value="duet">클로드 듀엣에게</option>
+          </select>
+        </label>
+        <div class="row" style="margin:8px 0">
+          <button class="pill active" id="mode-single">💬 1회 질문</button>
+          <button class="pill" id="mode-meeting">🤝 자동 회의</button>
+        </div>
+        <div class="row hidden" id="turn-pills">
+          <button class="pill turn-pill" data-turns="4">4턴</button>
+          <button class="pill turn-pill" data-turns="6">6턴</button>
+          <button class="pill turn-pill" data-turns="8">8턴</button>
+        </div>
+        <div class="participants hidden" id="participants">
+          <span>회의 참가자 (순서대로 턴):</span>
+          <label><input type="checkbox" class="participant" value="agent-room" checked> 뮤즈</label>
+          <label><input type="checkbox" class="participant" value="pickle" checked> 피클</label>
+          <label><input type="checkbox" class="participant" value="claude-code"> Claude Code</label>
+          <label><input type="checkbox" class="participant" value="duet"> 클로드 듀엣</label>
+        </div>
+        <p class="status" id="mode-hint">질문 하나를 보내고 답 하나를 받아요.</p>
+        <textarea id="message" placeholder="지시 내용을 입력하세요"></textarea>
+        <button class="send" id="send-btn">보내기</button>
+        <p class="status" id="office-status"></p>
+      </div>
+      <div id="office-replies"></div>
+    </div>
+
+    <div id="panel-room" class="hidden">
+      <div class="card"><div id="feed"></div>
+      <p class="status" id="feed-status">피드 동기화 중…</p></div>
+    </div>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
